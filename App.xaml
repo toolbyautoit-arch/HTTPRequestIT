@@ -1,0 +1,9 @@
+﻿<Application x:Class="HTTPRequestIT.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HTTPRequestIT">
+    <!-- No StartupUri: MainWindow is created manually in App.OnStartup (skipped in CLI mode) -->
+    <Application.Resources>
+         
+    </Application.Resources>
+</Application>

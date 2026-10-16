@@ -1,0 +1,475 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTTPRequestIT - API Debugger & Interceptor</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Top Application Bar -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+      </div>
+      <div class="brand-info">
+        <div class="brand-name">HTTPRequestIT</div>
+        <span class="brand-tag">QA Edition</span>
+      </div>
+    </div>
+
+    <!-- Intercept Controls -->
+    <div class="header-controls">
+      <button id="btnToggleCapture" class="btn btn-primary btn-glow">
+        <span class="btn-dot"></span>
+        <span id="btnCaptureText">Bắt Đầu Bắt Request</span>
+      </button>
+
+      <div class="target-picker-wrapper">
+        <button id="btnSelectTarget" class="btn btn-outline">
+          <span class="target-icon">🎯</span>
+          <span id="targetLabel" class="target-label">Mục tiêu: Tất cả ứng dụng</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="filter-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="filterInput" placeholder="Lọc theo URL, Method, Status, App..." autocomplete="off">
+        <button id="btnClearFilter" class="btn-icon-clear" title="Xóa bộ lọc">&times;</button>
+      </div>
+
+      <button id="btnClearRequests" class="btn btn-secondary btn-icon" title="Xóa danh sách request">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        <span>Xóa List</span>
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="inspector">
+        <span class="tab-icon">📡</span>
+        <span>Inspector</span>
+        <span id="requestCountBadge" class="badge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="composer">
+        <span class="tab-icon">🚀</span>
+        <span>API Composer</span>
+      </button>
+      <button class="nav-tab" data-tab="mock">
+        <span class="tab-icon">🎭</span>
+        <span>Mock Rules</span>
+        <span id="mockCountBadge" class="badge badge-purple">1</span>
+      </button>
+      <button class="nav-tab" data-tab="ssl">
+        <span class="tab-icon">🔒</span>
+        <span>SSL Cert</span>
+        <span id="certStatusDot" class="status-dot"></span>
+      </button>
+    </nav>
+
+    <!-- Window Control Buttons (Minimize, Maximize, Close) -->
+    <div class="window-controls">
+      <button id="btnWinMinimize" class="win-btn win-btn-minimize" title="Thu nhỏ">
+        <svg viewBox="0 0 10 10"><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2"></line></svg>
+      </button>
+      <button id="btnWinMaximize" class="win-btn win-btn-maximize" title="Phóng to / Khôi phục">
+        <svg id="svgMaximize" viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.2"></rect></svg>
+        <svg id="svgRestore" viewBox="0 0 10 10" style="display:none;"><polygon points="3,1 9,1 9,7 7,7 7,9 1,9 1,3 3,3" fill="none" stroke="currentColor" stroke-width="1.1"></polygon></svg>
+      </button>
+      <button id="btnWinClose" class="win-btn win-btn-close" title="Đóng">
+        <svg viewBox="0 0 10 10"><line x1="2" y1="2" x2="8" y2="8" stroke="currentColor" stroke-width="1.2"></line><line x1="8" y1="2" x2="2" y2="8" stroke="currentColor" stroke-width="1.2"></line></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Views Container -->
+  <main class="app-main">
+    
+    <!-- ==================== VIEW 1: INSPECTOR ==================== -->
+    <section id="viewInspector" class="view-panel active">
+      <div class="split-view">
+        <!-- Left: Requests Table -->
+        <div class="pane-left">
+          <div class="table-header-row">
+            <div class="th col-status">Status</div>
+            <div class="th col-method">Method</div>
+            <div class="th col-url">Host & Path</div>
+            <div class="th col-app">App / PID</div>
+            <div class="th col-time">Duration</div>
+          </div>
+          <div id="requestList" class="request-list">
+            <div class="empty-state">
+              <div class="empty-icon">📡</div>
+              <div class="empty-title">Chưa có request nào</div>
+              <div class="empty-desc">Bấm "Bắt Đầu Bắt Request" và thao tác trên ứng dụng Windows của bạn để xem lưu lượng mạng.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Detail Panel -->
+        <div class="pane-right">
+          <div id="inspectorDetails" class="inspector-details" style="display: none;">
+            <!-- Top Actions for Selected Request -->
+            <div class="details-topbar">
+              <div class="req-title-group">
+                <span id="detailMethodBadge" class="badge badge-method">GET</span>
+                <span id="detailStatusCode" class="badge badge-status">200 OK</span>
+                <span id="detailUrl" class="detail-url-text" title="">https://...</span>
+              </div>
+              <div class="req-actions-group">
+                <button id="btnSendToComposer" class="btn btn-sm btn-accent" title="Sao chép request sang tab Composer để sửa & gửi lại">
+                  🚀 Sang Composer
+                </button>
+                <button id="btnCopyCurl" class="btn btn-sm btn-secondary" title="Sao chép lệnh cURL">
+                  📋 Copy cURL
+                </button>
+                <button id="btnCreateMockFromReq" class="btn btn-sm btn-purple" title="Tạo quy tắc mock từ request này">
+                  ⚡ Mock Endpoint
+                </button>
+              </div>
+            </div>
+
+            <!-- Detail Sub-Tabs -->
+            <div class="sub-nav-tabs">
+              <button class="sub-tab active" data-subtab="headers">Headers</button>
+              <button class="sub-tab" data-subtab="responseBody">Response Body</button>
+              <button class="sub-tab" data-subtab="requestBody">Request Body</button>
+              <button class="sub-tab" data-subtab="params">Query Params</button>
+              <button class="sub-tab" data-subtab="meta">Metadata</button>
+            </div>
+
+            <!-- Sub-Tab Contents -->
+            <div class="sub-tab-content-wrapper">
+              <!-- Headers Panel -->
+              <div id="subtabHeaders" class="subtab-panel active">
+                <div class="section-title">Response Headers</div>
+                <div id="responseHeadersTable" class="kv-table"></div>
+
+                <div class="section-title mt-4">Request Headers</div>
+                <div id="requestHeadersTable" class="kv-table"></div>
+              </div>
+
+              <!-- Response Body Panel -->
+              <div id="subtabResponseBody" class="subtab-panel">
+                <div class="body-toolbar">
+                  <div class="body-meta">
+                    <span id="respBodyType">Type: application/json</span>
+                    <span id="respBodySize">Size: 0 B</span>
+                  </div>
+                  <div class="body-actions">
+                    <button id="btnFormatRespJson" class="btn btn-xs btn-secondary">Format JSON</button>
+                    <button id="btnCopyRespBody" class="btn btn-xs btn-secondary">Copy</button>
+                  </div>
+                </div>
+                <pre id="responseBodyViewer" class="code-viewer"><code></code></pre>
+              </div>
+
+              <!-- Request Body Panel -->
+              <div id="subtabRequestBody" class="subtab-panel">
+                <div class="body-toolbar">
+                  <div class="body-meta">
+                    <span>Nội dung gửi đi (Payload)</span>
+                  </div>
+                  <div class="body-actions">
+                    <button id="btnCopyReqBody" class="btn btn-xs btn-secondary">Copy</button>
+                  </div>
+                </div>
+                <pre id="requestBodyViewer" class="code-viewer"><code></code></pre>
+              </div>
+
+              <!-- Query Params Panel -->
+              <div id="subtabParams" class="subtab-panel">
+                <div id="queryParamsTable" class="kv-table"></div>
+              </div>
+
+              <!-- Meta Panel -->
+              <div id="subtabMeta" class="subtab-panel">
+                <div id="metaInfoTable" class="kv-table"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="inspectorDetailsEmpty" class="empty-state">
+            <div class="empty-icon">👆</div>
+            <div class="empty-title">Chọn một request để xem chi tiết</div>
+            <div class="empty-desc">Xem đầy đủ Headers, JSON Payload, Response, mã lỗi và thời gian xử lý.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: API COMPOSER (POSTMAN STYLE) ==================== -->
+    <section id="viewComposer" class="view-panel">
+      <div class="composer-container">
+        <!-- LCU direct access (bypass proxy: LoL không đi qua system proxy) -->
+        <div id="lcuBar" class="composer-request-bar" style="margin-bottom:8px;">
+          <span id="lcuStatusBadge" class="badge badge-untrusted" title="Trạng thái League Client">LCU: chưa kiểm tra</span>
+          <button id="btnLcuCheck" class="btn btn-xs btn-outline">Kiểm tra LCU</button>
+          <button id="btnLcuStream" class="btn btn-xs btn-outline">▶ Bắt event live</button>
+          <button class="btn btn-xs btn-outline btn-lcu-quick" data-path="/lol-summoner/v1/current-summoner">Summoner hiện tại</button>
+          <button class="btn btn-xs btn-outline btn-lcu-quick" data-path="/lol-gameflow/v1/session">Gameflow</button>
+          <button class="btn btn-xs btn-outline btn-lcu-quick" data-path="/lol-champ-select/v1/session">Champ Select</button>
+        </div>
+        <!-- Request Builder Bar -->
+        <div class="composer-request-bar">
+          <select id="composerMethod" class="select-method">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+            <option value="PUT">PUT</option>
+            <option value="DELETE">DELETE</option>
+            <option value="PATCH">PATCH</option>
+            <option value="HEAD">HEAD</option>
+            <option value="OPTIONS">OPTIONS</option>
+          </select>
+          <input type="text" id="composerUrl" class="input-url" placeholder="https://api.example.com/v1/resource">
+          <button id="btnSendComposer" class="btn btn-primary btn-send">
+            <span>Send</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="send-icon">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Composer Config Tabs -->
+        <div class="composer-tabs">
+          <button class="comp-tab active" data-comptab="params">Params</button>
+          <button class="comp-tab" data-comptab="headers">Headers</button>
+          <button class="comp-tab" data-comptab="body">Body (Payload)</button>
+        </div>
+
+        <div class="composer-tab-content">
+          <!-- Params Editor -->
+          <div id="comptabParams" class="comp-panel active">
+            <div class="kv-editor-header">
+              <span>Query Parameters</span>
+              <button id="btnAddParamRow" class="btn btn-xs btn-outline">+ Thêm Param</button>
+            </div>
+            <div id="composerParamsList" class="kv-editor-list"></div>
+          </div>
+
+          <!-- Headers Editor -->
+          <div id="comptabHeaders" class="comp-panel">
+            <div class="kv-editor-header">
+              <span>Request Headers</span>
+              <button id="btnAddHeaderRow" class="btn btn-xs btn-outline">+ Thêm Header</button>
+            </div>
+            <div id="composerHeadersList" class="kv-editor-list"></div>
+          </div>
+
+          <!-- Body Editor -->
+          <div id="comptabBody" class="comp-panel">
+            <div class="body-type-selector">
+              <label><input type="radio" name="bodyType" value="json" checked> JSON (application/json)</label>
+              <label><input type="radio" name="bodyType" value="raw"> Raw Text</label>
+              <label><input type="radio" name="bodyType" value="none"> None</label>
+              <button id="btnFormatComposerJson" class="btn btn-xs btn-secondary ml-auto">Format JSON</button>
+            </div>
+            <textarea id="composerBodyInput" class="code-textarea" placeholder="Nhập JSON body vào đây..."></textarea>
+          </div>
+        </div>
+
+        <!-- Composer Response Area -->
+        <div class="composer-response-area">
+          <div class="resp-header-bar">
+            <div class="resp-title">Response</div>
+            <div id="composerRespMeta" class="resp-meta-tags" style="display: none;">
+              <span id="composerRespStatus" class="badge badge-status">200 OK</span>
+              <span id="composerRespTime" class="meta-tag">⚡ 120 ms</span>
+              <span id="composerRespSize" class="meta-tag">📦 1.4 KB</span>
+            </div>
+          </div>
+
+          <div id="composerRespPlaceholder" class="empty-state">
+            <div class="empty-icon">🚀</div>
+            <div class="empty-title">Chưa gửi request</div>
+            <div class="empty-desc">Nhập URL và bấm "Send" để kiểm tra kết nối API và xem phản hồi.</div>
+          </div>
+
+          <div id="composerRespDetails" style="display: none;">
+            <div class="sub-nav-tabs">
+              <button class="sub-tab active" data-cresptab="body">Body</button>
+              <button class="sub-tab" data-cresptab="headers">Headers</button>
+            </div>
+            <div id="cresptabBody" class="cresp-panel active">
+              <pre id="composerRespBodyViewer" class="code-viewer"><code></code></pre>
+            </div>
+            <div id="cresptabHeaders" class="cresp-panel">
+              <div id="composerRespHeadersTable" class="kv-table"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: MOCK RULES ==================== -->
+    <section id="viewMock" class="view-panel">
+      <div class="mock-container">
+        <div class="mock-header">
+          <div>
+            <h2 class="view-heading">Quy Tắc Giả Lập Phản Hồi (Mock Rules)</h2>
+            <p class="view-subheading">Mô phỏng server trả về mã lỗi (500, 404, 403), mock dữ liệu JSON hoặc tạo độ trễ mạng để kiểm tra khả năng xử lý của ứng dụng Windows.</p>
+          </div>
+          <button id="btnOpenAddMockModal" class="btn btn-primary">
+            + Thêm Quy Tắc Mock
+          </button>
+        </div>
+
+        <div id="mockRulesList" class="mock-rules-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: SSL CERTIFICATE ==================== -->
+    <section id="viewSsl" class="view-panel">
+      <div class="ssl-container">
+        <div class="ssl-card">
+          <div class="ssl-card-icon">🔒</div>
+          <h2 class="ssl-card-title">Cấu Hình Chứng Chỉ Root CA (HTTPS Interception)</h2>
+          <p class="ssl-card-desc">
+            Để bắt và giải mã nội dung của các kết nối <strong>HTTPS</strong> an toàn mà không làm ứng dụng mục tiêu bị lỗi SSL Warning, Windows cần tin cậy chứng chỉ Root Certificate cục bộ của HTTPRequestIT.
+          </p>
+
+          <div class="ssl-status-box">
+            <span class="ssl-status-label">Trạng thái hiện tại:</span>
+            <div id="sslStatusBadge" class="badge badge-untrusted">Chưa Tin Cậy (Chưa Cài Đặt)</div>
+          </div>
+
+          <div class="ssl-action-buttons">
+            <button id="btnTrustCert" class="btn btn-primary btn-lg">
+              🛡️ Cài Đặt &amp; Tin Cậy Chứng Chỉ
+            </button>
+            <button id="btnRemoveCert" class="btn btn-secondary btn-lg">
+              🗑️ Gỡ Bỏ Chứng Chỉ Khỏi Windows
+            </button>
+            <button id="btnResetProxy" class="btn btn-accent btn-lg" title="Gỡ bỏ hoàn toàn proxy hệ thống và khôi phục cài đặt mạng">
+              🔄 Khôi Phục Mạng Windows (Tắt Proxy)
+            </button>
+          </div>
+
+          <div class="ssl-guide-box">
+            <h3>💡 Lưu ý cho Tester:</h3>
+            <ul>
+              <li>Thao tác cài đặt sẽ đưa chứng chỉ vào <code>CurrentUser\Root</code> của Windows.</li>
+              <li>Tất cả ứng dụng Windows (trình duyệt, desktop apps 32-bit &amp; 64-bit) sử dụng Windows Certificate Store sẽ tự động tin cậy và không báo lỗi chứng chỉ.</li>
+              <li>Khi kết thúc quá trình test, bạn có thể bấm "Gỡ Bỏ Chứng Chỉ" để làm sạch hệ thống.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: PROCESS PICKER ==================== -->
+  <div id="processModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Chọn Ứng Dụng Cần Bắt Request</h3>
+        <button id="btnCloseProcessModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-search">
+        <input type="text" id="procSearchInput" placeholder="Tìm kiếm theo tên tiến trình (vd: chrome, Discord, MyApp)..." autocomplete="off">
+        <button id="btnRefreshProcesses" class="btn btn-xs btn-outline" title="Làm mới danh sách">🔄 Làm mới</button>
+      </div>
+      <div class="modal-body">
+        <div class="proc-item proc-all-item" data-pid="0" data-name="">
+          <div class="proc-icon">🌐</div>
+          <div class="proc-info">
+            <div class="proc-title">Tất cả ứng dụng (System Proxy)</div>
+            <div class="proc-desc">Bắt toàn bộ lưu lượng HTTP/HTTPS trên hệ thống Windows</div>
+          </div>
+          <span class="badge badge-accent">Mặc định</span>
+        </div>
+        <div id="processItemsContainer" class="process-items-list">
+          <div class="loading-state">Đang tải danh sách tiến trình...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD/EDIT MOCK RULE ==================== -->
+  <div id="mockModal" class="modal-backdrop">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="mockModalTitle" class="modal-title">Thêm Quy Tắc Mock</h3>
+        <button id="btnCloseMockModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body form-grid">
+        <input type="hidden" id="mockRuleId">
+        <div class="form-group">
+          <label>Tên quy tắc</label>
+          <input type="text" id="mockRuleName" class="form-control" placeholder="vd: Giả lập lỗi thanh toán 500">
+        </div>
+        <div class="form-row">
+          <div class="form-group col-4">
+            <label>HTTP Method</label>
+            <select id="mockRuleMethod" class="form-control">
+              <option value="ALL">ALL (Mọi method)</option>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+              <option value="PATCH">PATCH</option>
+            </select>
+          </div>
+          <div class="form-group col-8">
+            <label>URL Match Pattern (hỗ trợ dấu * wildcard)</label>
+            <input type="text" id="mockRuleUrl" class="form-control" placeholder="vd: */api/v1/payment* hoặc *google.com*">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label>Mã phản hồi giả lập (Status Code)</label>
+            <select id="mockRuleStatus" class="form-control">
+              <option value="200">200 OK (Thành công)</option>
+              <option value="201">201 Created</option>
+              <option value="400">400 Bad Request</option>
+              <option value="401">401 Unauthorized</option>
+              <option value="403">403 Forbidden</option>
+              <option value="404">404 Not Found</option>
+              <option value="500">500 Internal Server Error (Lỗi Server)</option>
+              <option value="502">502 Bad Gateway</option>
+              <option value="503">503 Service Unavailable</option>
+              <option value="504">504 Gateway Timeout</option>
+            </select>
+          </div>
+          <div class="form-group col-6">
+            <label>Độ trễ giả lập (Delay ms)</label>
+            <input type="number" id="mockRuleDelay" class="form-control" value="0" min="0" step="100" placeholder="0 = không delay">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="d-flex justify-between items-center mb-1">
+            <label>Nội dung phản hồi giả lập (Mock Body JSON/Text)</label>
+            <button id="btnFormatMockJson" class="btn btn-xs btn-secondary">Format JSON</button>
+          </div>
+          <textarea id="mockRuleBody" class="form-control code-textarea" rows="8" placeholder="{\n  &quot;status&quot;: &quot;error&quot;,\n  &quot;message&quot;: &quot;Simulated mock response&quot;\n}"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelMockModal" class="btn btn-secondary">Hủy</button>
+        <button id="btnSaveMockRule" class="btn btn-primary">Lưu Quy Tắc</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
