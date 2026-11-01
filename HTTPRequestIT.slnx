@@ -1,3 +1,8 @@
 <Solution>
-  <Project Path="HTTPRequestIT.csproj" />
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="HTTPRequestIT.csproj" Id="9e4313bc-29cf-487f-b960-9ce3819fbf30" />
 </Solution>
