@@ -1,6 +1,9 @@
-﻿using System;
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -26,6 +29,7 @@ namespace HTTPRequestIT
         private readonly ProcessService _processService;
         private readonly ReplayService _replayService;
         private readonly LcuService _lcuService;
+        private readonly object _fileLock = new object();
 
         private static readonly JsonSerializerOptions _jsonOpts = new JsonSerializerOptions
         {
@@ -72,7 +76,12 @@ namespace HTTPRequestIT
         {
             try
             {
-                await webView.EnsureCoreWebView2Async(null);
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string udata = Path.Combine(localAppData, "HTTPRequestIT", "WebView2");
+                Directory.CreateDirectory(udata);
+
+                var env = await CoreWebView2Environment.CreateAsync(null, udata);
+                await webView.EnsureCoreWebView2Async(env);
 
                 // Disable default context menu & browser accelerator keys for clean app feel
                 webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
@@ -85,7 +94,8 @@ namespace HTTPRequestIT
 
                 if (File.Exists(indexPath))
                 {
-                    webView.CoreWebView2.Navigate(indexPath);
+                    string fileUri = new Uri(indexPath).AbsoluteUri;
+                    webView.CoreWebView2.Navigate(fileUri);
                 }
                 else
                 {
@@ -101,11 +111,44 @@ namespace HTTPRequestIT
         private void OnRequestCaptured(CapturedRequest req)
         {
             PostToWebUI("requestCaptured", req);
+            AutoLogToFile("REQUEST", req);
         }
 
         private void OnResponseCaptured(CapturedRequest req)
         {
             PostToWebUI("responseCaptured", req);
+            AutoLogToFile("RESPONSE", req);
+        }
+
+        private void AutoLogToFile(string phase, CapturedRequest req)
+        {
+            try
+            {
+                var entry = new
+                {
+                    phase,
+                    time = req.Timestamp.ToString("yyyy-MM-dd HH:mm:ss.fff"),
+                    id = req.Id,
+                    method = req.Method,
+                    url = req.Url,
+                    host = req.Host,
+                    path = req.Path,
+                    statusCode = req.StatusCode,
+                    statusDescription = req.StatusDescription,
+                    process = req.ProcessName,
+                    headers = req.RequestHeaders,
+                    responseHeaders = req.ResponseHeaders,
+                    body = req.RequestBody,
+                    responseBody = req.ResponseBody
+                };
+                string line = JsonSerializer.Serialize(entry, _jsonOpts) + Environment.NewLine;
+                lock (_fileLock)
+                {
+                    string p1 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "captured_traffic.jsonl");
+                    File.AppendAllText(p1, line, Encoding.UTF8);
+                }
+            }
+            catch { }
         }
 
         private void PostToWebUI(string action, object data)
@@ -168,9 +211,60 @@ namespace HTTPRequestIT
                         PostToWebUI("statusChanged", new { isRunning = _proxyService.IsRunning });
                         break;
 
+                    case "launchWithProxy":
+                        {
+                            try
+                            {
+                                // Phai co proxy truoc, app moi co noi de ket noi qua 127.0.0.1:8888
+                                if (!_proxyService.IsRunning)
+                                {
+                                    _proxyService.Start();
+                                    PostToWebUI("statusChanged", new { isRunning = _proxyService.IsRunning });
+                                }
+
+                                string caPem = _proxyService.ExportRootCertificatePem();
+                                var dlg = new Microsoft.Win32.OpenFileDialog
+                                {
+                                    Title = "Chọn ứng dụng cần chạy qua proxy",
+                                    Filter = "Ứng dụng (*.exe)|*.exe",
+                                    CheckFileExists = true
+                                };
+                                if (dlg.ShowDialog(this) == true)
+                                {
+                                    int launchedPid = AppLauncherService.LaunchWithProxy(dlg.FileName, "", _proxyService.ProxyPort, caPem);
+                                    string appName = Path.GetFileNameWithoutExtension(dlg.FileName);
+                                    _proxyService.TargetProcessId = launchedPid;
+                                    _proxyService.TargetProcessName = appName;
+                                    _proxyService.TrackProcess(launchedPid);
+
+                                    lock (_fileLock)
+                                    {
+                                        try
+                                        {
+                                            string p1 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "captured_traffic.jsonl");
+                                            if (File.Exists(p1)) File.Delete(p1);
+                                        }
+                                        catch { }
+                                    }
+
+                                    PostToWebUI("targetProcessChanged", new { pid = launchedPid, name = appName });
+                                    PostToWebUI("appLaunched", new { ok = true, pid = launchedPid, exePath = dlg.FileName, appName });
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                PostToWebUI("error", new { message = "Không chạy được app qua proxy: " + ex.Message });
+                            }
+                        }
+                        break;
+
                     case "stopCapture":
                         _proxyService.Stop();
                         PostToWebUI("statusChanged", new { isRunning = _proxyService.IsRunning });
+                        break;
+
+                    case "exportLogs":
+                        ExportCapturedLogs(root);
                         break;
 
                     case "getProcesses":
@@ -186,6 +280,14 @@ namespace HTTPRequestIT
                         string pName = root.GetProperty("name").GetString() ?? "";
                         _proxyService.TargetProcessId = pid;
                         _proxyService.TargetProcessName = pName;
+                        if (pid == 0 && string.IsNullOrEmpty(pName))
+                        {
+                            _proxyService.ClearTrackedProcesses();
+                        }
+                        else if (pid > 0)
+                        {
+                            _proxyService.TrackProcess(pid);
+                        }
                         PostToWebUI("targetProcessChanged", new { pid, name = pName });
                         break;
 
@@ -287,6 +389,88 @@ namespace HTTPRequestIT
             catch (Exception ex)
             {
                 PostToWebUI("error", new { message = ex.Message });
+            }
+        }
+
+        private void ExportCapturedLogs(JsonElement root)
+        {
+            try
+            {
+                string json = "";
+                int requestCount = 0;
+                if (root.TryGetProperty("requests", out var reqsEl))
+                {
+                    json = reqsEl.GetRawText();
+                    if (reqsEl.ValueKind == JsonValueKind.Array)
+                    {
+                        requestCount = reqsEl.GetArrayLength();
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(json) || json == "[]" || requestCount == 0)
+                {
+                    MessageBox.Show("Chưa có request nào trong danh sách để xuất log!", "Thông Báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                try
+                {
+                    using var doc = JsonDocument.Parse(json);
+                    json = JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions
+                    {
+                        WriteIndented = true,
+                        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                    });
+                }
+                catch { }
+
+                // Thu muc Downloads cua nguoi dung
+                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                string downloadsDir = Path.Combine(userProfile, "Downloads");
+                if (!Directory.Exists(downloadsDir))
+                {
+                    Directory.CreateDirectory(downloadsDir);
+                }
+
+                // Xoa toan bo log cu trong Downloads (captured_traffic*.json va captured_traffic*.jsonl)
+                // de tranh bi them (1), (2)... vao ten file
+                try
+                {
+                    foreach (var oldFile in Directory.GetFiles(downloadsDir, "captured_traffic*.*"))
+                    {
+                        try { File.Delete(oldFile); } catch { }
+                    }
+                }
+                catch { }
+
+                string exportFile = Path.Combine(downloadsDir, "captured_traffic.json");
+                File.WriteAllText(exportFile, json, Encoding.UTF8);
+
+                // Dong thoi luu ban tai thu muc ung dung
+                string appDir = AppDomain.CurrentDomain.BaseDirectory;
+                if (Directory.Exists(appDir))
+                {
+                    try
+                    {
+                        string appExport = Path.Combine(appDir, "captured_traffic.json");
+                        File.WriteAllText(appExport, json, Encoding.UTF8);
+                    }
+                    catch { }
+                }
+
+                MessageBox.Show(
+                    $"Đã xuất toàn bộ log ({requestCount} requests đầy đủ thông tin) thành công vào:\n{exportFile}\n\n(Tất cả file log cũ trong thư mục Downloads đã được xoá sạch)",
+                    "Xuất Log Thành Công", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                try
+                {
+                    Process.Start("explorer.exe", $"/select,\"{exportFile}\"");
+                }
+                catch { }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi khi xuất log: {ex.Message}", "Lỗi Xuất Log", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

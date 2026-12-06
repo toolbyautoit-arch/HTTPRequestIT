@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -31,6 +31,11 @@
         <span id="btnCaptureText">Bắt Đầu Bắt Request</span>
       </button>
 
+      <button id="btnLaunchApp" class="btn btn-outline" title="Chạy một ứng dụng với proxy bị ép buộc — bắt được cả app không tuân theo system proxy (Node.js worker, AI agent CLI, app Electron)">
+        <span class="target-icon">🚀</span>
+        <span class="target-label">Chạy App Qua Proxy</span>
+      </button>
+
       <div class="target-picker-wrapper">
         <button id="btnSelectTarget" class="btn btn-outline">
           <span class="target-icon">🎯</span>
@@ -57,25 +62,34 @@
         </svg>
         <span>Xóa List</span>
       </button>
+
+      <button id="btnExportLogs" class="btn btn-accent btn-icon" title="Xuất toàn bộ log request ra file JSON">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Xuất Log</span>
+      </button>
     </div>
 
     <!-- Navigation Tabs -->
     <nav class="nav-tabs">
-      <button class="nav-tab active" data-tab="inspector">
+      <button class="nav-tab active" data-tab="inspector" title="Inspector">
         <span class="tab-icon">📡</span>
         <span>Inspector</span>
         <span id="requestCountBadge" class="badge">0</span>
       </button>
-      <button class="nav-tab" data-tab="composer">
+      <button class="nav-tab" data-tab="composer" title="API Composer">
         <span class="tab-icon">🚀</span>
         <span>API Composer</span>
       </button>
-      <button class="nav-tab" data-tab="mock">
+      <button class="nav-tab" data-tab="mock" title="Mock Rules">
         <span class="tab-icon">🎭</span>
         <span>Mock Rules</span>
         <span id="mockCountBadge" class="badge badge-purple">1</span>
       </button>
-      <button class="nav-tab" data-tab="ssl">
+      <button class="nav-tab" data-tab="ssl" title="SSL Cert">
         <span class="tab-icon">🔒</span>
         <span>SSL Cert</span>
         <span id="certStatusDot" class="status-dot"></span>

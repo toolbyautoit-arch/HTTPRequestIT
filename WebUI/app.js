@@ -1,4 +1,4 @@
-﻿// ==================== STATE ====================
+// ==================== STATE ====================
 const state = {
   isCapturing: false,
   targetPid: 0,
@@ -57,6 +57,14 @@ function handleBackendMessage(action, data) {
       updateCaptureUi();
       break;
 
+    case 'appLaunched':
+      state.requests = [];
+      state.selectedRequestId = null;
+      renderRequestList();
+      showInspectorDetails(null);
+      updateRequestCount();
+      break;
+
     case 'targetProcessChanged':
       state.targetPid = data.pid;
       state.targetProcessName = data.name;
@@ -96,6 +104,10 @@ function handleBackendMessage(action, data) {
 
     case 'lcuStreamChanged':
       updateLcuStreamUi(!!data.streaming);
+      break;
+
+    case 'appLaunched':
+      alert(`Đã khởi động app qua proxy (PID ${data.pid}):\n${data.exePath}\n\nTraffic của app (kể cả process con Node.js) giờ đi qua cổng 8888 và sẽ hiện trong Inspector.\n\nLưu ý: nếu đây là trình duyệt đang chạy sẵn, hãy TẮT HẲN trình duyệt rồi chạy lại qua nút này — trình duyệt chỉ nhận proxy khi khởi động mới.`);
       break;
 
     case 'error':
@@ -284,6 +296,13 @@ function setupCaptureControls() {
     }
   });
 
+  const btnLaunchApp = document.getElementById('btnLaunchApp');
+  if (btnLaunchApp) {
+    btnLaunchApp.addEventListener('click', () => {
+      sendBackend('launchWithProxy');
+    });
+  }
+
   btnClearRequests.addEventListener('click', () => {
     state.requests = [];
     state.selectedRequestId = null;
@@ -291,6 +310,23 @@ function setupCaptureControls() {
     showInspectorDetails(null);
     updateRequestCount();
   });
+
+  const btnExportLogs = document.getElementById('btnExportLogs');
+  if (btnExportLogs) {
+    btnExportLogs.addEventListener('click', () => {
+      exportAllLogs();
+    });
+  }
+}
+
+function exportAllLogs() {
+  if (!state.requests || state.requests.length === 0) {
+    alert('Chưa có request nào trong danh sách để xuất log!');
+    return;
+  }
+
+  // Gui sang backend C# de don sach log cu trong thu muc Downloads va xuat file moi voi day du thong tin
+  sendBackend('exportLogs', { requests: state.requests });
 }
 
 function updateCaptureUi() {

@@ -9,7 +9,11 @@ Two independent capture paths exist. Pick the right one:
 
 1. **System-proxy capture** (Titanium.Web.Proxy, port 8888, `Services/ProxyService.cs`): only sees apps that
    respect the Windows system proxy (browsers, most desktop apps). Filterable by PID/process name in GUI.
-2. **LCU direct mode** (`Services/LcuService.cs`): League of Legends traffic **never goes through the system
+2. **Launch-with-forced-proxy** (`Services/AppLauncherService.cs`, GUI button "Chạy App Qua Proxy"): starts any
+   .exe with `HTTP(S)_PROXY` env, `NODE_USE_ENV_PROXY=1`, `NODE_EXTRA_CA_CERTS` (exported root CA PEM) and — for
+   Electron apps (auto-detected via `resources\app.asar`) — `--proxy-server`. Use this for apps that ignore the
+   system proxy: Node.js workers (e.g. Qoder agent), AI agent CLIs. Requires capture to be running.
+3. **LCU direct mode** (`Services/LcuService.cs`): League of Legends traffic **never goes through the system
    proxy** (CEF bypasses localhost proxy, cert pinning, QUIC). Instead, read the local LCU REST + websocket API
    directly via the client's `lockfile`. This is the only way to see LoL traffic. CLI commands below use this.
 
