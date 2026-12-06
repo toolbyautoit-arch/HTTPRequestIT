@@ -1,5 +1,9 @@
 # HTTP Tool Kit (HTTPRequestIT)
 
+[![Platform](https://img.shields.io/badge/Platform-Windows_10%2B-blue.svg?style=flat-square&logo=windows)](https://microsoft.com)
+[![Framework](https://img.shields.io/badge/Framework-.NET_10_WPF-purple.svg?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com)
+[![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
+
 [🇻🇳 Tiếng Việt](#tiếng-việt) | [🇬🇧 English](#english)
 
 ---
@@ -91,6 +95,10 @@ Dự án hỗ trợ cả định dạng Solution mới (`.slnx`) lẫn truyền 
 
 #### Biên Dịch Bằng .NET CLI:
 ```powershell
+# Tải mã nguồn
+git clone https://github.com/toolbyautoit-arch/HTTPRequestIT.git
+cd HTTPRequestIT
+
 # Khôi phục dependencies
 dotnet restore HttpToolKit.slnx
 
@@ -100,6 +108,12 @@ dotnet build HttpToolKit.slnx -c Release
 # Xuất bản (Publish self-contained hoặc framework-dependent)
 dotnet publish HTTPRequestIT.csproj -c Release -r win-x64 --self-contained false -o ./publish
 ```
+
+File thực thi và tài nguyên sẽ nằm tại: `bin/Release/net10.0-windows/`.
+
+### 📄 Giấy phép
+
+Mã nguồn phát hành theo giấy phép [MIT](LICENSE).
 
 ---
 
@@ -190,6 +204,10 @@ HTTPRequestIT.exe --help
 
 #### Using .NET CLI:
 ```powershell
+# Clone the source
+git clone https://github.com/toolbyautoit-arch/HTTPRequestIT.git
+cd HTTPRequestIT
+
 # Restore dependencies
 dotnet restore HttpToolKit.slnx
 
@@ -199,6 +217,8 @@ dotnet build HttpToolKit.slnx -c Release
 # Publish standalone folder
 dotnet publish HTTPRequestIT.csproj -c Release -r win-x64 --self-contained false -o ./publish
 ```
+
+The compiled binary and assets will be generated in `bin/Release/net10.0-windows/`.
 
 ---
 
@@ -233,4 +253,4 @@ HttpToolKit / HTTPRequestIT/
 
 ### 📄 License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE).
